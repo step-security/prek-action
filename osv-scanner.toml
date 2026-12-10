@@ -1,0 +1,10 @@
+# minimatch 10.2.6 is pulled in only through @actions/glob@0.7.0, which is used by src/cache.ts
+# solely to locate prek.toml / .pre-commit-config.y(a)ml files with fixed patterns.
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+reason = "Not affected: only minimatch.escape() is vulnerable, and neither this action nor @actions/glob calls it."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+reason = "Not affected: the amplification needs optimizationLevel >= 2, but @actions/glob uses the default (1), and the glob patterns are fixed strings, not attacker-controlled."
