@@ -143,4 +143,3 @@ The target repository needs a `prek` or pre-commit configuration file:
 - `prek.toml`
 - `.pre-commit-config.yaml`
 - `.pre-commit-config.yml`
-

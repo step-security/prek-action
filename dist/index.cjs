@@ -86027,7 +86027,9 @@ async function validateSubscription() {
     );
   } catch (error2) {
     if (isAxiosError2(error2) && error2.response?.status === 403) {
-      error(`\x1B[1;31mThis action requires a StepSecurity subscription for private repositories.\x1B[0m`);
+      error(
+        `\x1B[1;31mThis action requires a StepSecurity subscription for private repositories.\x1B[0m`
+      );
       error(`\x1B[31mLearn how to enable a subscription: ${docsUrl}\x1B[0m`);
       process.exit(1);
     }
