@@ -79176,7 +79176,10 @@ var knownChecksumsByAsset = /* @__PURE__ */ new Map([
 var fs11 = __toESM(require("node:fs/promises"), 1);
 var semver4 = __toESM(require_semver2(), 1);
 var prekReleasesBaseUrl = "https://github.com/j178/prek/releases/download";
-var prekVersionManifestUrl = "https://raw.githubusercontent.com/j178/prek-action/main/version-manifest.json";
+var versionManifestUrls = [
+  "https://raw.githubusercontent.com/step-security/prek-action/main/version-manifest.json",
+  "https://raw.githubusercontent.com/j178/prek-action/main/version-manifest.json"
+];
 var versionManifestPromise;
 async function resolveVersion(versionInput) {
   const normalizedInput = versionInput.trim() || "latest";
@@ -79258,7 +79261,13 @@ async function getAssetForVersion(version3, archiveName) {
   }
   const asset = getManifestAssetForVersion(version3, archiveName, manifest);
   if (asset) {
-    return asset;
+    if (isTrustedDownloadUrl(asset.downloadUrl)) {
+      return asset;
+    }
+    warning(
+      `Ignoring untrusted download URL ${asset.downloadUrl} from the version manifest; using the release asset URL pattern for ${version3}`
+    );
+    return buildReleaseAssetUrl(version3, archiveName);
   }
   info(
     `Version ${version3} is not in the version manifest; falling back to the release asset URL pattern`
@@ -79267,10 +79276,20 @@ async function getAssetForVersion(version3, archiveName) {
 }
 __name(getAssetForVersion, "getAssetForVersion");
 async function downloadVersionManifest() {
-  info(`Downloading version manifest from ${prekVersionManifestUrl}`);
-  const downloadedPath = await downloadTool(prekVersionManifestUrl);
-  const rawManifest = await fs11.readFile(downloadedPath, "utf8");
-  return JSON.parse(rawManifest);
+  let lastError;
+  for (const url3 of versionManifestUrls) {
+    try {
+      info(`Downloading version manifest from ${url3}`);
+      const downloadedPath = await downloadTool(url3);
+      const rawManifest = await fs11.readFile(downloadedPath, "utf8");
+      return JSON.parse(rawManifest);
+    } catch (error2) {
+      lastError = error2;
+      const message = error2 instanceof Error ? error2.message : String(error2);
+      info(`Failed to load version manifest from ${url3}: ${message}`);
+    }
+  }
+  throw lastError;
 }
 __name(downloadVersionManifest, "downloadVersionManifest");
 async function getVersionManifest() {
@@ -79283,6 +79302,17 @@ async function getVersionManifest() {
   }
 }
 __name(getVersionManifest, "getVersionManifest");
+function isTrustedDownloadUrl(downloadUrl) {
+  let url3;
+  try {
+    url3 = new URL(downloadUrl);
+  } catch {
+    return false;
+  }
+  const trusted = new URL(`${prekReleasesBaseUrl}/`);
+  return url3.origin === trusted.origin && url3.pathname.startsWith(trusted.pathname) && !url3.username && !url3.password;
+}
+__name(isTrustedDownloadUrl, "isTrustedDownloadUrl");
 function buildReleaseAssetUrl(version3, archiveName) {
   return {
     downloadUrl: `${prekReleasesBaseUrl}/${normalizeVersion(version3)}/${archiveName}`,

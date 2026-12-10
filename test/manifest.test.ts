@@ -179,7 +179,8 @@ describe('manifest helpers', () => {
 
   it('shares the downloaded manifest between version resolution and asset lookup', async () => {
     const asset = {
-      downloadUrl: 'https://example.invalid/prek.tar.gz',
+      downloadUrl:
+        'https://github.com/j178/prek/releases/download/v0.2.100/prek-x86_64-unknown-linux-gnu.tar.gz',
       name: 'prek-x86_64-unknown-linux-gnu.tar.gz',
     }
     mockContext.manifest = [{ ...stableManifest[0], assets: [asset] }]
@@ -214,5 +215,48 @@ describe('manifest helpers', () => {
     const { toVersion } = await import('../src/manifest')
     expect(toVersion('v0.2.30')).toBe('0.2.30')
     expect(toVersion('0.2.30')).toBe('0.2.30')
+  })
+
+  it('prefers the step-security manifest when it is available', async () => {
+    const { resolveVersion } = await import('../src/manifest')
+
+    await resolveVersion('latest')
+
+    expect(toolkitMocks.downloadTool).toHaveBeenCalledTimes(1)
+    expect(toolkitMocks.downloadTool).toHaveBeenCalledWith(
+      'https://raw.githubusercontent.com/step-security/prek-action/main/version-manifest.json',
+    )
+  })
+
+  it('falls back to the upstream manifest when the step-security manifest is unavailable', async () => {
+    toolkitMocks.downloadTool
+      .mockRejectedValueOnce(new Error('404 Not Found'))
+      .mockResolvedValue('/tmp/prek-version-manifest.json')
+    const { resolveVersion } = await import('../src/manifest')
+
+    await expect(resolveVersion('latest')).resolves.toBeDefined()
+
+    expect(toolkitMocks.downloadTool).toHaveBeenCalledTimes(2)
+    expect(toolkitMocks.downloadTool).toHaveBeenLastCalledWith(
+      'https://raw.githubusercontent.com/j178/prek-action/main/version-manifest.json',
+    )
+  })
+
+  it.each([
+    'https://example.invalid/prek.tar.gz',
+    'http://github.com/j178/prek/releases/download/v0.2.100/prek-x86_64-unknown-linux-gnu.tar.gz',
+    'https://github.com/evil/prek/releases/download/v0.2.100/prek-x86_64-unknown-linux-gnu.tar.gz',
+    'https://github.com/j178/prek/releases/download/../../evil',
+  ])('getAssetForVersion ignores untrusted manifest download URL %s', async downloadUrl => {
+    const asset = { downloadUrl, name: 'prek-x86_64-unknown-linux-gnu.tar.gz' }
+    mockContext.manifest = [{ ...stableManifest[0], assets: [asset] }]
+    const { getAssetForVersion, resolveVersion } = await import('../src/manifest')
+
+    const version = await resolveVersion('latest')
+
+    await expect(getAssetForVersion(version, asset.name)).resolves.toEqual({
+      downloadUrl: `https://github.com/j178/prek/releases/download/v${version}/${asset.name}`,
+      name: asset.name,
+    })
   })
 })

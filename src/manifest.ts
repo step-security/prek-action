@@ -6,8 +6,11 @@ import { knownChecksumsByAsset } from './known-checksums'
 import type { ManifestAsset, NormalizedVersion, Version, VersionManifest } from './types'
 
 const prekReleasesBaseUrl = 'https://github.com/j178/prek/releases/download'
-const prekVersionManifestUrl =
-  'https://raw.githubusercontent.com/j178/prek-action/main/version-manifest.json'
+// Prefer the StepSecurity-maintained manifest; fall back to the upstream manifest if it is unavailable.
+const versionManifestUrls = [
+  'https://raw.githubusercontent.com/step-security/prek-action/main/version-manifest.json',
+  'https://raw.githubusercontent.com/j178/prek-action/main/version-manifest.json',
+]
 // Cache the in-flight manifest download so version resolution and asset lookup share one request per process.
 let versionManifestPromise: Promise<VersionManifest> | undefined
 
@@ -113,7 +116,14 @@ export async function getAssetForVersion(
 
   const asset = getManifestAssetForVersion(version, archiveName, manifest)
   if (asset) {
-    return asset
+    if (isTrustedDownloadUrl(asset.downloadUrl)) {
+      return asset
+    }
+
+    core.warning(
+      `Ignoring untrusted download URL ${asset.downloadUrl} from the version manifest; using the release asset URL pattern for ${version}`,
+    )
+    return buildReleaseAssetUrl(version, archiveName)
   }
 
   core.info(
@@ -123,10 +133,20 @@ export async function getAssetForVersion(
 }
 
 async function downloadVersionManifest(): Promise<VersionManifest> {
-  core.info(`Downloading version manifest from ${prekVersionManifestUrl}`)
-  const downloadedPath = await tc.downloadTool(prekVersionManifestUrl)
-  const rawManifest = await fs.readFile(downloadedPath, 'utf8')
-  return JSON.parse(rawManifest) as VersionManifest
+  let lastError: unknown
+  for (const url of versionManifestUrls) {
+    try {
+      core.info(`Downloading version manifest from ${url}`)
+      const downloadedPath = await tc.downloadTool(url)
+      const rawManifest = await fs.readFile(downloadedPath, 'utf8')
+      return JSON.parse(rawManifest) as VersionManifest
+    } catch (error) {
+      lastError = error
+      const message = error instanceof Error ? error.message : String(error)
+      core.info(`Failed to load version manifest from ${url}: ${message}`)
+    }
+  }
+  throw lastError
 }
 
 async function getVersionManifest(): Promise<VersionManifest> {
@@ -138,6 +158,26 @@ async function getVersionManifest(): Promise<VersionManifest> {
     versionManifestPromise = undefined
     throw error
   }
+}
+
+// Only accept download URLs that point at prek's GitHub release assets, so a tampered manifest
+// cannot redirect the install to an arbitrary host.
+function isTrustedDownloadUrl(downloadUrl: string): boolean {
+  let url: URL
+  try {
+    url = new URL(downloadUrl)
+  } catch {
+    return false
+  }
+
+  // URL parsing normalizes `..` segments, so compare the parsed origin and path, not the raw string.
+  const trusted = new URL(`${prekReleasesBaseUrl}/`)
+  return (
+    url.origin === trusted.origin &&
+    url.pathname.startsWith(trusted.pathname) &&
+    !url.username &&
+    !url.password
+  )
 }
 
 function buildReleaseAssetUrl(version: Version, archiveName: string): ManifestAsset {
