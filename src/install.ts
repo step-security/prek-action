@@ -199,7 +199,7 @@ export async function verifyDownloadChecksum(
 ): Promise<void> {
   const expectedDigest = sha256 || checksumMap.get(buildChecksumKey(version, asset.name))
   if (!expectedDigest) {
-    core.info(`No SHA-256 checksum available for ${asset.name}; skipping verification`)
+    core.warning(`No SHA-256 checksum available for ${asset.name}; skipping verification`)
     return
   }
 

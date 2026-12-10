@@ -79478,7 +79478,7 @@ __name(getBinaryPath, "getBinaryPath");
 async function verifyDownloadChecksum(archivePath, asset, version3, sha256, checksumMap = knownChecksumsByAsset) {
   const expectedDigest = sha256 || checksumMap.get(buildChecksumKey(version3, asset.name));
   if (!expectedDigest) {
-    info(`No SHA-256 checksum available for ${asset.name}; skipping verification`);
+    warning(`No SHA-256 checksum available for ${asset.name}; skipping verification`);
     return;
   }
   info(`Verifying SHA-256 checksum for ${asset.name} (${sha256 ? "input" : "bundled"})`);

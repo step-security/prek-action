@@ -24,10 +24,6 @@ jobs:
 prek run --show-diff-on-failure --color=always <extra-args>
 ```
 
-## Version Tags
-
-For v2 and earlier releases, major and minor tags such as `v2` and `v2.0` are moving tags. Starting with v3, major and minor tags are no longer published. Always use an exact version such as `step-security/prek-action@v3`; for stronger protection against supply-chain attacks, pin to a full commit SHA.
-
 ## Inputs
 
 | Input | Description | Required | Default |
