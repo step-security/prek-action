@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prek:
+    name: Prek
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Run prek
+        uses: $/
+
+  unit-test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Run unit tests
+        run: npm test
+
+  bundle:
+    name: Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Rebuild dist
+        run: npm run bundle
+      - name: Check generated files are committed
+        run: git diff --exit-code
+
+  test:
+    strategy:
+      matrix:
+        os: ${{ fromJSON(github.actor == 'dependabot[bot]' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    name: "Test | ${{ matrix.os }}"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test | ${{ matrix.os }} | no extra-args
+        uses: $/
+
+      - name: Test | ${{ matrix.os }} | extra-args
+        uses: $/
+        with:
+          extra-args: "--hook-stage pre-commit --verbose"
+
+      - name: Test | ${{ matrix.os }} | extra-args with CJK characters
+        uses: $/
+        with:
+          extra-args: "--files 中文"
+
+      - name: Test | ${{ matrix.os }} | extra-args with quoted string (with spaces)
+        uses: $/
+        with:
+          extra-args: '--files "file with spaces.txt"'
+
+      - name: Test | ${{ matrix.os }} | pin prek version
+        uses: $/
+        with:
+          prek-version: "0.2.30"
+
+      - name: Test | ${{ matrix.os }} | resolve prek semver range
+        uses: $/
+        with:
+          prek-version: "0.3.x"
+
+      - name: Test | ${{ matrix.os }} | latest-known
+        uses: $/
+        with:
+          prek-version: "latest-known"
+          install-only: true
+
+  ecosystem-cpython:
+    name: "ecosystem | cpython"
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Checkout python/cpython
+        uses: actions/checkout@v7
+        with:
+          repository: python/cpython
+          ref: f3759d21dd5e6510361d7409a1df53f35ebd9a58
+          path: cpython
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run prek on cpython
+        uses: $/
+        with:
+          working-directory: ./cpython
