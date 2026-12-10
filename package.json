@@ -1,0 +1,45 @@
+{
+  "name": "@step-security/prek-action",
+  "author": "step-security",
+  "publisher": "step-security",
+  "version": "3.1.2",
+  "private": true,
+  "description": "GitHub Action to install and run prek",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "bundle": "node scripts/build-dist.mjs",
+    "test": "vitest run",
+    "update-known-versions": "node scripts/update-known-versions.mjs"
+  },
+  "engines": {
+    "node": ">=24",
+    "npm": ">=11"
+  },
+  "dependencies": {
+    "@actions/cache": "^6.0.0",
+    "@actions/core": "^3.0.0",
+    "@actions/exec": "^3.0.0",
+    "@actions/glob": "^0.7.0",
+    "@actions/tool-cache": "^4.0.0",
+    "detect-libc": "^2.1.2",
+    "semver": "^7.7.4",
+    "string-argv": "^0.4.0",
+    "axios": "^1.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@types/semver": "^7.7.1",
+    "esbuild": "^0.28.0",
+    "vitest": "^5.0.0",
+    "typescript": "^7.0.0"
+  },
+  "homepage": "https://github.com/step-security/prek-action#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/step-security/prek-action.git"
+  },
+  "bugs": {
+    "url": "https://github.com/step-security/prek-action/issues"
+  }
+}
